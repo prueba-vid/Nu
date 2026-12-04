@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Modelador 3D Voxel Móvil</title>
+    <link rel="stylesheet" href="Styles.css">
+    <link rel="stylesheet" href="panel.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/OBJExporter.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <!-- Contenedor Superior Izquierdo: Botón de Configuración y Menú Desplegable -->
+    <div id="top-left-controls">
+        <button id="btn-settings-toggle" title="Configuración">⚙️</button>
+        <div id="settings-dropdown" class="settings-menu hidden">
+            <div class="resolution-slider-container">
+                <label id="res-label">📐 Res: 512x512</label>
+                <input type="range" id="res-slider" min="64" max="3840" step="64" value="512">
+            </div>
+            <div class="resolution-slider-container" id="opacity-slider-container">
+                <label>👁️ Transparencia</label>
+                <input type="range" id="opacity-picker" min="0.05" max="1" step="0.05" value="1" title="Transparencia">
+            </div>
+            <!-- Barras de Escala X, Y, Z con centro en tamaño base (1x) -->
+            <div class="resolution-slider-container">
+                <label id="scale-x-label">↔️ Escala X (1.0x)</label>
+                <input type="range" id="slider-scale-x" min="0.1" max="3" step="0.05" value="1">
+            </div>
+            <div class="resolution-slider-container">
+                <label id="scale-y-label">↕️ Escala Y (1.0x)</label>
+                <input type="range" id="slider-scale-y" min="0.1" max="3" step="0.05" value="1">
+            </div>
+            <div class="resolution-slider-container">
+                <label id="scale-z-label">↖️ Escala Z (1.0x)</label>
+                <input type="range" id="slider-scale-z" min="0.1" max="3" step="0.05" value="1">
+            </div>
+            <div class="settings-reset-container" style="display: flex; gap: 4px; justify-content: center; align-items: center;">
+                <button id="btn-scale-reset" class="float-btn-reset" title="Restablecer escala a tamaño base">x1</button>
+                <button id="btn-scale-plus-x" class="float-btn-reset" title="Aumentar escala X libremente" style="background: #254; border-color: #4a8;">+x</button>
+                <button id="btn-scale-plus-y" class="float-btn-reset" title="Aumentar escala Y libremente" style="background: #254; border-color: #4a8;">+y</button>
+                <button id="btn-scale-plus-z" class="float-btn-reset" title="Aumentar escala Z libremente" style="background: #254; border-color: #4a8;">+z</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Botones de Deshacer, Rehacer, Extra, Partículas y Borrar (Lado Izquierdo) -->
+    <div id="quick-actions-bar" class="btn-group">
+        <button id="btn-undo" title="Deshacer">↩️</button>
+        <button id="btn-redo" title="Rehacer">↪️</button>
+        <button id="btn-custom-extra" style="background: #264; border-color: #4a8;" title="Panel Personalizado">📦</button>
+        <button id="btn-particles-extra" style="background: #426; border-color: #84a;" title="Panel de Partículas">✨</button>
+        <button id="btn-delete" style="background: #933;" title="Borrar">🗑️</button>
+    </div>
+
+    <!-- Rueda interactiva 1 (Rotación Horizontal / Y) -->
+    <div id="wheel-container-1" class="rotation-wheel-popup" style="display: none;">
+        <div class="wheel-track" id="wheel-track-1">
+            <div class="wheel-knob" id="wheel-knob-1"></div>
+        </div>
+        <span class="wheel-label">Giro Horizontal (Y)</span>
+    </div>
+
+    <!-- Rueda interactiva 2 (Rotación Vertical / Arriba-Abajo) -->
+    <div id="wheel-container-2" class="rotation-wheel-popup" style="display: none;">
+        <div class="wheel-track" id="wheel-track-2">
+            <div class="wheel-knob" id="wheel-knob-2"></div>
+        </div>
+        <span class="wheel-label">Giro Vertical (X)</span>
+    </div>
+
+    <!-- Botones de Rotación (Lado Derecho, arriba del panel de control) -->
+    <div id="quick-actions-right-bar" class="btn-group">
+        <button id="btn-rot-img" style="background: #356;" title="Activar Rueda Giro Horizontal (Y)">🔄</button>
+        <button id="btn-rot-vert" style="background: #255;" title="Activar Rueda Giro Vertical (X)">↕️</button>
+    </div>
+
+    <!-- Contenedor Izquierdo Centro: Botón Mover sin construir y Botón Modo Construir/Seleccionar -->
+    <div id="left-center-controls">
+        <button id="btn-toggle-nav">M</button>
+        <button id="btn-toggle-mode">C</button>
+    </div>
+
+    <!-- Contenedor Superior Derecho: Menú Desplegable con Opciones y Menú Independiente de Partículas -->
+    <div id="top-right-controls">
+        <button id="btn-menu-toggle" title="Herramientas y Propiedades">🧰</button>
+        <div id="tools-dropdown" class="settings-menu hidden">
+            <button id="btn-make-3d" title="Hacer 3D" style="width: 100%; background: rgba(30, 100, 180, 0.95);">🌐 Hacer 3D</button>
+
+            <div class="resolution-slider-container" style="align-items: center;">
+                <label>🎨 Color del Objeto</label>
+                <input type="color" id="color-picker" value="#ff0000" title="Color" style="width: 100%; height: 32px; border: none; background: none; cursor: pointer;">
+            </div>
+
+            <button id="btn-edit-properties" style="width: 100%; background: #452;" title="Editar Propiedades">✏️ Editar Objeto</button>
+        </div>
+
+        <!-- Menú Desplegable Independiente de Propiedades de Partículas -->
+        <div id="particle-dropdown" class="settings-menu hidden" style="width: 220px; border-color: #84a; background: rgba(40,15,50,0.95);">
+            <div class="movement-header" style="color: #d8f; display: flex; justify-content: space-between; align-items: center;">
+                <span>✨ Propiedades de Partícula</span>
+                <button id="btn-close-particle-menu" style="background:none; border:none; color:#fff; font-size:14px; cursor:pointer;">✕</button>
+            </div>
+            <div class="resolution-slider-container" style="background: rgba(30,10,40,0.6);">
+                <label id="p-shape-label">🔷 Forma: Esfera</label>
+                <div class="btn-group" style="margin-top: 4px;">
+                    <button id="btn-shape-sphere" style="font-size:10px; padding:4px;">Esfera</button>
+                    <button id="btn-shape-cube" style="font-size:10px; padding:4px;">Cubo</button>
+                    <button id="btn-shape-star" style="font-size:10px; padding:4px;">Estrella</button>
+                </div>
+            </div>
+            <div class="resolution-slider-container" style="background: rgba(30,10,40,0.6);">
+                <label id="p-flow-label">🌊 Flujo: 15 /s</label>
+                <input type="range" id="slider-p-flow" min="1" max="40" step="1" value="15" style="width: 100%;">
+            </div>
+            <div class="resolution-slider-container" style="background: rgba(30,10,40,0.6);">
+                <label id="p-speed-label">⚡ Velocidad: 3.0</label>
+                <input type="range" id="slider-p-speed" min="0.5" max="10" step="0.5" value="3.0" style="width: 100%;">
+            </div>
+            <div class="resolution-slider-container" style="background: rgba(30,10,40,0.6);">
+                <label id="p-life-label">⏳ Tiempo de vida: 2.0s</label>
+                <input type="range" id="slider-p-life" min="0.5" max="5.0" step="0.25" value="2.0" style="width: 100%;">
+            </div>
+        </div>
+
+        <!-- Menú Desplegable Independiente de Editar Objeto (Universal / Construcción) -->
+        <div id="edit-object-dropdown" class="settings-menu hidden" style="width: 220px; border-color: #652; background: rgba(50,35,15,0.95);">
+            <div class="movement-header" style="color: #fd8; display: flex; justify-content: space-between; align-items: center;">
+                <span>🛠️ Editar Objeto Universal</span>
+                <button id="btn-close-edit-menu" style="background:none; border:none; color:#fff; font-size:14px; cursor:pointer;">✕</button>
+            </div>
+            <div class="resolution-slider-container" style="background: rgba(40,25,10,0.6);">
+                <label style="color:#fd8; margin-bottom:4px;">Textura Completa del Objeto</label>
+                <label class="file-btn" for="object-texture-input" style="width: 100%; text-align: center; background: #542; border-color: #863;">🖼️ Texture (Buscar Imagen)</label>
+                <input type="file" id="object-texture-input" accept="image/*">
+            </div>
+            <div class="resolution-slider-container" style="background: rgba(40,25,10,0.6); margin-top: 4px;">
+                <label style="color:#fd8; margin-bottom:4px;">Proyección General (Estilo Minecraft)</label>
+                <button id="btn-object-projection" style="width: 100%; background: #432; border-color: #753;">🧱 Proyecciones</button>
+            </div>
+        </div>
+
+        <div id="action-buttons-group">
+            <button id="btn-copy" title="Copiar selección">📋 Copiar</button>
+            <button id="btn-paste" title="Pegar objeto copiado">📌 Pegar</button>
+            <button id="btn-copy-paste" title="Copiar y Pegar directo" style="background: #254;">📋+📌 C.& P.</button>
+        </div>
+    </div>
+
+    <!-- HUD de Control -->
+    <div id="hud">
+        <div class="hud-main-layout">
+            <!-- Izquierda: Línea divisora y botones principales -->
+            <div id="hud-left-menu">
+                <button id="tab-create" class="active-tab">🏗️ Crear</button>
+                <button id="tab-edit">🛠️ Editar</button>
+                <button id="tab-more">⚙️ Más</button>
+            </div>
+
+            <!-- Derecha: Contenido dinámico según el botón seleccionado -->
+            <div id="hud-right-content">
+                <!-- Panel 1: CREAR -->
+                <div id="panel-create" class="sub-panel active">
+                    <div class="hud-row">
+                        <label>Objetos de Construcción:</label>
+                    </div>
+                    <div class="hud-row">
+                        <button id="builder-cube" style="background: #234;">🔲 Cubo</button>
+                        <button id="builder-sphere" style="background: #342;">⚽ Esfera</button>
+                        <button id="builder-cylinder" style="background: #243;">🥫 Cilindro</button>
+                        <button id="builder-triangle" style="background: #432;">🔺 Triángulo</button>
+                    </div>
+                </div>
+
+                <!-- Panel 2: EDITAR -->
+                <div id="panel-edit" class="sub-panel">
+                    <div class="movement-section">
+                        <div class="movement-header">
+                            <span>Movimiento (Paso: 1.0)</span>
+                        </div>
+                        <div class="hud-row">
+                            <div class="btn-group">
+                                <button class="btn-dir" id="m-up" title="Arriba (+Y)">⬆️<span>Y+</span></button>
+                                <button class="btn-dir" id="m-down" title="Abajo (-Y)">⬇️<span>Y-</span></button>
+                                <button class="btn-dir" id="m-left" style="color: #55ff55; border-color: #55ff55;" title="Izquierda (-X)">⬅️<span style="color: #55ff55;">X-</span></button>
+                                <button class="btn-dir" id="m-right" style="color: #ff5555; border-color: #ff5555;" title="Derecha (+X)">➡️<span style="color: #ff5555;">X+</span></button>
+                                <button class="btn-dir" id="m-fwd" style="color: #5555ff; border-color: #5555ff;" title="Atrás (+Z)">➕<span style="color: #5555ff;">Z+</span></button>
+                                <button class="btn-dir" id="m-back" style="color: #ffff55; border-color: #ffff55;" title="Adelante (-Z)">➖<span style="color: #ffff55;">Z-</span></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="movement-section">
+                        <div class="movement-header">
+                            <span>Movimiento Fino (Paso: 0.5)</span>
+                        </div>
+                        <div class="hud-row">
+                            <div class="btn-group">
+                                <button class="btn-dir" id="mh-up" title="Arriba (+Y)">⬆️<span>Y+</span></button>
+                                <button class="btn-dir" id="mh-down" title="Abajo (-Y)">⬇️<span>Y-</span></button>
+                                <button class="btn-dir" id="mh-left" style="color: #55ff55; border-color: #55ff55;" title="Izquierda (-X)">⬅️<span style="color: #55ff55;">X-</span></button>
+                                <button class="btn-dir" id="mh-right" style="color: #ff5555; border-color: #ff5555;" title="Derecha (+X)">➡️<span style="color: #ff5555;">X+</span></button>
+                                <button class="btn-dir" id="mh-fwd" style="color: #5555ff; border-color: #5555ff;" title="Atrás (+Z)">➕<span style="color: #5555ff;">Z+</span></button>
+                                <button class="btn-dir" id="mh-back" style="color: #ffff55; border-color: #ffff55;" title="Adelante (-Z)">➖<span style="color: #ffff55;">Z-</span></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel 3: MÁS -->
+                <div id="panel-more" class="sub-panel">
+                    <div class="hud-row">
+                        <label class="file-btn" for="file-importer" style="width: 100%; text-align: center;">📂 Importar 3D/Imagen</label>
+                        <input type="file" id="file-importer" accept=".obj,.gltf,.glb,image/*">
+                    </div>
+                    <div class="hud-row">
+                        <button id="exp-pixel-2d">🖼️ Matriz 2D</button>
+                        <button id="exp-png">📷 PNG</button>
+                        <button id="exp-obj">📦 OBJ</button>
+                        <button id="exp-gltf">🎮 GLTF</button>
+                    </div>
+                    <div class="hud-row">
+                        <button id="btn-delete-all" style="background: #922; width: 100%;" title="Eliminar todos los objetos del mapa">🗑️ Eliminar Todo</button>
+                    </div>
+                </div>
+
+                <!-- Panel 4: PERSONALIZADO -->
+                <div id="panel-custom" class="sub-panel">
+                    <div class="hud-row">
+                        <label>Ranuras de Construcción de Archivos:</label>
+                    </div>
+                    <div class="hud-row" id="custom-slots-container">
+                        <label class="file-btn" for="custom-file-input" id="btn-plus-slot" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 20px;" title="Añadir Archivo o Imagen">+</label>
+                        <input type="file" id="custom-file-input" accept=".obj,.gltf,.glb,image/*">
+                    </div>
+                </div>
+
+                <!-- Panel 5: PARTÍCULAS -->
+                <div id="panel-particles" class="sub-panel">
+                    <div class="hud-row">
+                        <label>Objetos de Partículas y Triggers:</label>
+                    </div>
+                    <div class="hud-row">
+                        <button id="builder-particle-trigger" style="background: #325; width: 48%;">🌀 Trigger Invisible</button>
+                        <button id="builder-particle-custom" style="background: #524; width: 48%;">✨ Partícula Custom</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function updateQuickActionsPosition() {
+            const hud = document.getElementById('hud');
+            if (hud) {
+                document.documentElement.style.setProperty('--hud-height', hud.offsetHeight + 'px');
+            }
+        }
+
+        window.addEventListener('resize', updateQuickActionsPosition);
+        window.addEventListener('load', updateQuickActionsPosition);
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const hud = document.getElementById('hud');
+            if (hud && window.MutationObserver) {
+                const observer = new MutationObserver(updateQuickActionsPosition);
+                observer.observe(hud, { attributes: true, childList: true, subtree: true });
+            }
+            updateQuickActionsPosition();
+
+            const btnToggleMode = document.getElementById('btn-toggle-mode');
+            if (btnToggleMode) {
+                let isConstructMode = true;
+                btnToggleMode.addEventListener('click', () => {
+                    isConstructMode = !isConstructMode;
+                    btnToggleMode.textContent = isConstructMode ? 'C' : 'S';
+                });
+            }
+
+            const btnToggleNav = document.getElementById('btn-toggle-nav');
+            if (btnToggleNav) {
+                let isNavMode = false;
+                btnToggleNav.addEventListener('click', () => {
+                    isNavMode = !isNavMode;
+                    btnToggleNav.textContent = isNavMode ? 'B' : 'M';
+                });
+            }
+        });
+    </script>
+    <script src="map.js"></script>
+    <script src="particulas.js"></script>
+    <script src="hud.js"></script>
+    <script src="Resolucion.js"></script>
+    <script src="figurasbase.js"></script>
+    <script src="exportar.js"></script>
+    <script src="importar.js"></script>
+    <script src="rotar.js"></script>
+    <script src="escala.js"></script>
+    <script src="light.js"></script>
+    <script src="nu.js"></script>
+</body>
+</html>
+
