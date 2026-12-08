@@ -1,0 +1,55 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+body {
+    overflow: hidden;
+    background-color: #1a1a1a;
+    font-family: Arial, sans-serif;
+    color: #fff;
+}
+
+#canvas-container {
+    width: 100vw;
+    height: 100vh;
+    display: block;
+}
+
+button, label.file-btn {
+    background: #333;
+    color: #fff;
+    border: 1px solid #555;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: bold;
+    touch-action: manipulation;
+    cursor: pointer;
+    text-align: center;
+}
+
+button:active, label.file-btn:active {
+    background: #555;
+}
+
+.btn-group {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+label {
+    font-size: 10px;
+    color: #aaa;
+}
+
+input[type="file"] {
+    display: none;
+}
+
